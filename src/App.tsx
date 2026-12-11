@@ -21,6 +21,7 @@ export default function App() {
   const searchTimer = useRef<number | undefined>(undefined);
   const searchAbort = useRef<AbortController | null>(null);
   const reverseAbort = useRef<AbortController | null>(null);
+  const routeAbort = useRef<AbortController | null>(null);
   const [selected, setSelected] = useState<Coordinates>({ lat: 24.8607, lng: 67.0011 });
   const [address, setAddress] = useState("Move the pin to choose a place");
   const [gpsStatus, setGpsStatus] = useState("Location not enabled");
@@ -49,6 +50,8 @@ export default function App() {
 
   const movePin = useCallback((point: Coordinates, fly = false) => {
     setSelected(point);
+    routeAbort.current?.abort();
+    setRouteLoading(false);
     setRoute(null);
     setMessage("");
     const map = mapRef.current;
@@ -215,10 +218,13 @@ export default function App() {
       setMessage("Your GPS location is needed to calculate a route.");
       return;
     }
+    routeAbort.current?.abort();
+    const controller = new AbortController();
+    routeAbort.current = controller;
     setRouteLoading(true);
     setMessage("");
     try {
-      const result = await getDrivingRoute(gpsRef.current, selected);
+      const result = await getDrivingRoute(gpsRef.current, selected, controller.signal);
       setRoute(result);
       const map = mapRef.current;
       if (map) {
@@ -234,9 +240,11 @@ export default function App() {
         map.fitBounds(bounds, { padding: { top: 100, right: 70, bottom: 300, left: 70 }, duration: 900 });
       }
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not calculate route.");
+      if (!controller.signal.aborted) {
+        setMessage(error instanceof Error ? error.message : "Could not calculate route.");
+      }
     } finally {
-      setRouteLoading(false);
+      if (!controller.signal.aborted) setRouteLoading(false);
     }
   };
 
