@@ -13,7 +13,8 @@ Open Atlas is being built as a self-hostable, privacy-conscious mapping platform
 - Tap-to-drop and drag-to-move destination pin.
 - OSRM driving route rendered as a GeoJSON line.
 - One-time and timed live-location payload generation.
-- Responsive mobile-first drawer and search UI.\n- Installable PWA with a limited offline app-shell fallback (map tiles and search/routing still require internet).
+- Responsive mobile-first drawer and search UI.
+- Installable PWA with a limited offline app-shell fallback (map tiles and search/routing still require internet).
 
 ## Stack
 
@@ -44,7 +45,9 @@ npm run build
 npm run preview
 ```
 
-## Offline behavior\n\nThe PWA caches the app shell and same-origin static assets for faster repeat launches. It does not download map regions or cache third-party map tiles, geocoding responses or routes. Offline regional maps are a separate roadmap feature.\n\n## Configuration
+## Offline behavior
+
+The PWA caches the app shell and same-origin static assets for faster repeat launches. It does not download map regions or cache third-party map tiles, geocoding responses or routes. Offline regional maps are a separate roadmap feature.\n\n## Configuration
 
 Set optional service URLs in `.env`:
 
