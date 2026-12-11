@@ -168,7 +168,6 @@ export default function App() {
         const point = { lat: position.coords.latitude, lng: position.coords.longitude };
         gpsRef.current = point;
         setGps(point);
-        setGps(point);
         setGpsStatus("GPS connected");
         const map = mapRef.current;
         if (map && !map.getSource("open-atlas-user")) {
