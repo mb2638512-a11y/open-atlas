@@ -24,7 +24,6 @@ export default function App() {
   const routeAbort = useRef<AbortController | null>(null);
   const [selected, setSelected] = useState<Coordinates>({ lat: 24.8607, lng: 67.0011 });
   const [gps, setGps] = useState<Coordinates | null>(null);
-  const [gps, setGps] = useState<Coordinates | null>(null);
   const [address, setAddress] = useState("Move the pin to choose a place");
   const [gpsStatus, setGpsStatus] = useState("Location not enabled");
   const [query, setQuery] = useState("");
