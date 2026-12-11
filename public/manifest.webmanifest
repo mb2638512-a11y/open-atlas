@@ -1,0 +1,15 @@
+{
+  "id": "/",
+  "name": "Open Atlas",
+  "short_name": "Atlas",
+  "description": "Open-source maps, location sharing and navigation.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#07111f",
+  "theme_color": "#07111f",
+  "icons": [
+    { "src": "/atlas-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
