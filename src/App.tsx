@@ -5,8 +5,6 @@ import { getDrivingRoute } from "./services/routing";
 import type { Coordinates, PlaceResult, RouteSummary, SharedLocationPayload } from "./types";
 
 const MAP_STYLE = import.meta.env.VITE_MAP_STYLE_URL || "https://tiles.openfreemap.org/styles/liberty";
-const FALLBACK: Coordinates = { lat: 20, lng: 0 };
-
 function formatDistance(km: number) {
   return km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(1)} km`;
 }
@@ -25,7 +23,6 @@ export default function App() {
   const reverseAbort = useRef<AbortController | null>(null);
   const [selected, setSelected] = useState<Coordinates>({ lat: 24.8607, lng: 67.0011 });
   const [address, setAddress] = useState("Move the pin to choose a place");
-  const [gps, setGps] = useState<Coordinates | null>(null);
   const [gpsStatus, setGpsStatus] = useState("Location not enabled");
   const [query, setQuery] = useState("");
   const [suggestions, setSuggestions] = useState<PlaceResult[]>([]);
@@ -54,6 +51,12 @@ export default function App() {
     setSelected(point);
     setRoute(null);
     setMessage("");
+    const map = mapRef.current;
+    if (map) {
+      if (map.getLayer("open-atlas-route-line")) map.removeLayer("open-atlas-route-line");
+      if (map.getLayer("open-atlas-route-casing")) map.removeLayer("open-atlas-route-casing");
+      if (map.getSource("open-atlas-route")) map.removeSource("open-atlas-route");
+    }
     markerRef.current?.setLngLat([point.lng, point.lat]);
     if (fly) mapRef.current?.flyTo({ center: [point.lng, point.lat], zoom: 16, essential: true });
     void lookupAddress(point);
@@ -160,7 +163,6 @@ export default function App() {
       (position) => {
         const point = { lat: position.coords.latitude, lng: position.coords.longitude };
         gpsRef.current = point;
-        setGps(point);
         setGpsStatus("GPS connected");
         const map = mapRef.current;
         if (map && !map.getSource("open-atlas-user")) {
