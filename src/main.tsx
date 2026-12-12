@@ -16,11 +16,3 @@ if ("serviceWorker" in navigator && import.meta.env.PROD) {
     });
   });
 }
-
-if ("serviceWorker" in navigator && import.meta.env.PROD) {
-  window.addEventListener("load", () => {
-    void navigator.serviceWorker.register("/sw.js").catch((error: unknown) => {
-      console.warn("Open Atlas offline shell could not be registered:", error);
-    });
-  });
-}
