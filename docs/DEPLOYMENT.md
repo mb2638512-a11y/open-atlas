@@ -70,15 +70,29 @@ This is a single-host deployment baseline, not a high-availability design. It ha
 
 Open Atlas can run its own Nominatim geocoder and OSRM driving router in the same Docker Compose network. This removes dependence on the public Nominatim/OSRM demo servers; it does **not** make compute, storage, bandwidth or OSM data updates cost-free.
 
-### Prepare a regional OpenStreetMap extract
+### Clone the upstream engines and prepare a regional extract
 
-The default region is Pakistan. Override it with a Geofabrik extract URL if you want another country/region. Start with a regional extract rather than the entire planet: global Nominatim imports need substantial RAM, CPU and disk.
+Clone the upstream Nominatim and OSRM source repositories for local inspection/development:
+
+```bash
+./scripts/clone-map-engines.sh
+```
+
+The runtime uses the projects' published Docker images, so you do not need to compile both large codebases just to run the services. The default region is Pakistan. Override it with a Geofabrik extract URL if you want another country/region. Start with a regional extract rather than the entire planet: global Nominatim imports need substantial RAM, CPU and disk.
 
 ```bash
 ./scripts/download-osm-extract.sh
 ```
 
-The extract is stored in `data/osm/region.osm.pbf` and excluded from Git. Ensure the host has enough free disk before downloading/importing. Initial Nominatim import and OSRM preprocessing can take a long time.
+The extract is stored in `data/osm/region.osm.pbf` and excluded from Git. Ensure the host has enough free disk before downloading/importing. Initial Nominatim import and OSRM preprocessing can take a long time. Before starting, create or edit the root `.env` file and set a private database password:
+
+```dotenv
+NOMINATIM_PASSWORD=use-a-long-random-secret-here
+VITE_NOMINATIM_URL=/nominatim
+VITE_OSRM_URL=/routing
+```
+
+Do not commit `.env`.
 
 ### Start the self-hosted engines
 
