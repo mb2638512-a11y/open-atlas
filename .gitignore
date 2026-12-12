@@ -11,3 +11,6 @@ dist
 data/osm/*.osm.pbf
 data/osm/*.osrm*
 data/osm/*.fileIndex
+
+# Local upstream source checkouts (do not vendor generated clones)
+vendor/map-engines/
