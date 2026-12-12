@@ -21,7 +21,29 @@ services:
       redis:
         condition: service_healthy
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/healthz').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: deploy/web.Dockerfile
+      args:
+        VITE_MAP_STYLE_URL: ${VITE_MAP_STYLE_URL:-https://tiles.openfreemap.org/styles/liberty}
+        VITE_NOMINATIM_URL: ${VITE_NOMINATIM_URL:-https://nominatim.openstreetmap.org}
+        VITE_OSRM_URL: ${VITE_OSRM_URL:-https://router.project-osrm.org}
+        VITE_SHARING_API_URL: ${VITE_SHARING_API_URL:-}
+    depends_on:
+      sharing-api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8081:80"
     restart: unless-stopped
 
 volumes:
