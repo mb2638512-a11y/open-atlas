@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import maplibregl, { type Map as MapLibreMap, type Marker } from "maplibre-gl";
 import { reverseGeocode, searchPlaces } from "./services/geocoding";
 import { getDrivingRoute } from "./services/routing";
+import { connectOwnerSocket, createLiveShare, revokeLiveShare, type LiveShareCreated } from "./services/sharing";
+import SharedLocationPage from "./SharedLocationPage";
 import type { Coordinates, PlaceResult, RouteSummary, SharedLocationPayload } from "./types";
 
 const MAP_STYLE = import.meta.env.VITE_MAP_STYLE_URL || "https://tiles.openfreemap.org/styles/liberty";
@@ -22,6 +24,8 @@ export default function App() {
   const searchAbort = useRef<AbortController | null>(null);
   const reverseAbort = useRef<AbortController | null>(null);
   const routeAbort = useRef<AbortController | null>(null);
+  const ownerSocketRef = useRef<import("socket.io-client").Socket | null>(null);
+  const shareId = window.location.pathname.match(/^\\/share\\/([a-f0-9]{24})$/)?.[1] ?? null;
   const [selected, setSelected] = useState<Coordinates>({ lat: 24.8607, lng: 67.0011 });
   const [gps, setGps] = useState<Coordinates | null>(null);
   const [address, setAddress] = useState("Move the pin to choose a place");
@@ -34,6 +38,8 @@ export default function App() {
   const [message, setMessage] = useState("");
   const [shareMenu, setShareMenu] = useState(false);
   const [liveDuration, setLiveDuration] = useState<15 | 60 | 480>(15);
+  const [liveSession, setLiveSession] = useState<LiveShareCreated | null>(null);
+  const [shareLink, setShareLink] = useState("");
 
   const lookupAddress = useCallback(async (point: Coordinates) => {
     reverseAbort.current?.abort();
@@ -67,7 +73,7 @@ export default function App() {
   }, [lookupAddress]);
 
   useEffect(() => {
-    if (!mapNode.current || mapRef.current) return;
+    if (shareId || !mapNode.current || mapRef.current) return;
     const map = new maplibregl.Map({
       container: mapNode.current,
       style: MAP_STYLE,
@@ -201,6 +207,33 @@ export default function App() {
     return () => navigator.geolocation.clearWatch(watchId);
   }, []);
 
+  useEffect(() => {
+    if (!liveSession) return;
+    const socket = connectOwnerSocket(liveSession.shareId, liveSession.ownerToken);
+    ownerSocketRef.current = socket;
+    socket.on("connect", () => {
+      const point = gpsRef.current;
+      if (point) socket.emit("location:update", { ...point, address });
+    });
+    socket.on("connect_error", (error) => setMessage(`Live sharing connection: ${error.message}`));
+    socket.on("share:ended", () => {
+      setLiveSession(null);
+      setMessage("Live sharing has ended.");
+    });
+    return () => {
+      socket.disconnect();
+      if (ownerSocketRef.current === socket) ownerSocketRef.current = null;
+    };
+  }, [liveSession]);
+
+  useEffect(() => {
+    const socket = ownerSocketRef.current;
+    if (!liveSession || !gps || !socket?.connected) return;
+    socket.emit("location:update", { ...gps, address }, (result: { ok: boolean; error?: string }) => {
+      if (!result.ok && result.error) setMessage(result.error);
+    });
+  }, [gps, liveSession, address]);
+
   const recenter = () => {
     if (!gpsRef.current) {
       setMessage("Allow location access and wait for a GPS fix first.");
@@ -247,6 +280,41 @@ export default function App() {
       }
     } finally {
       if (!controller.signal.aborted) setRouteLoading(false);
+    }
+  };
+
+  const startLiveSharing = async () => {
+    const point = gpsRef.current;
+    if (!point) {
+      setMessage("Live sharing needs a current GPS fix. Allow location access and try again.");
+      return;
+    }
+    try {
+      const created = await createLiveShare({ ...point, address }, liveDuration);
+      setLiveSession(created);
+      setShareLink(created.shareUrl);
+      setShareMenu(false);
+      setMessage("Live link created. Your current GPS location will update while sharing is active.");
+      if (navigator.share) {
+        try { await navigator.share({ title: "Live location — Open Atlas", text: "Follow my live location:", url: created.shareUrl }); }
+        catch (error) { if (!(error instanceof Error) || error.name !== "AbortError") setMessage("Live link created. You can copy the link below."); }
+      } else if (navigator.clipboard) {
+        await navigator.clipboard.writeText(created.shareUrl);
+      }
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not start live sharing. Check the sharing API connection.");
+    }
+  };
+
+  const stopLiveSharing = async () => {
+    if (!liveSession) return;
+    try {
+      await revokeLiveShare(liveSession.shareId, liveSession.ownerToken);
+      setLiveSession(null);
+      setShareLink("");
+      setMessage("Live location sharing stopped.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not stop live sharing.");
     }
   };
 
@@ -327,12 +395,15 @@ export default function App() {
           <div className="share-options">
             <button onClick={() => void shareLocation(false)}>Share one-time location</button>
             <div className="live-share">
-              <div><b>Live location</b><small>Share updates until the timer ends</small></div>
-              <select value={liveDuration} onChange={(event) => setLiveDuration(Number(event.target.value) as 15 | 60 | 480)}>
+              <div><b>Live location</b><small>Share your GPS position until the timer ends</small></div>
+              <select value={liveDuration} onChange={(event) => setLiveDuration(Number(event.target.value) as 15 | 60 | 480)} disabled={!!liveSession}>
                 <option value={15}>15 minutes</option><option value={60}>1 hour</option><option value={480}>8 hours</option>
               </select>
-              <button className="live-button" onClick={() => void shareLocation(true)}>Start sharing</button>
+              {liveSession
+                ? <button className="live-button" onClick={() => void stopLiveSharing()}>Stop sharing</button>
+                : <button className="live-button" onClick={() => void startLiveSharing()}>Start sharing</button>}
             </div>
+            {liveSession && <div className="active-share-link"><small>Live link active until {new Date(liveSession.expiresAt).toLocaleTimeString()}</small><button onClick={() => { void navigator.clipboard?.writeText(shareLink); setMessage("Live link copied."); }}>Copy link</button></div>}
           </div>
         )}
         <div className="panel-footer"><span>⌖ Tap map or drag pin to choose a place</span><span>© OpenStreetMap contributors</span></div>
