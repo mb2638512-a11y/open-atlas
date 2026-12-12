@@ -46,5 +46,46 @@ services:
       - "127.0.0.1:8081:80"
     restart: unless-stopped
 
+  # Optional self-hosted OpenStreetMap engines. Download a regional PBF first:
+  #   ./scripts/download-osm-extract.sh
+  #   docker compose --profile selfhosted-maps up -d
+  nominatim:
+    image: mediagis/nominatim:5.3
+    profiles: ["selfhosted-maps"]
+    environment:
+      PBF_PATH: /nominatim/data/region.osm.pbf
+      REPLICATION_URL: ${NOMINATIM_REPLICATION_URL:-}
+      UPDATE_MODE: ${NOMINATIM_UPDATE_MODE:-none}
+      IMPORT_WIKIPEDIA: "false"
+      NOMINATIM_PASSWORD: ${NOMINATIM_PASSWORD:?Set NOMINATIM_PASSWORD in your root .env file}
+      POSTGRES_SHARED_BUFFERS: ${NOMINATIM_SHARED_BUFFERS:-512MB}
+      POSTGRES_MAINTENANCE_WORK_MEM: ${NOMINATIM_MAINTENANCE_WORK_MEM:-1GB}
+    volumes:
+      - ./data/osm:/nominatim/data:ro
+      - open-atlas-nominatim-db:/var/lib/postgresql/16/main
+      - open-atlas-nominatim-flatnode:/nominatim/flatnode
+    shm_size: ${NOMINATIM_SHM_SIZE:-1gb}
+    ports:
+      - "127.0.0.1:7070:8080"
+    restart: unless-stopped
+
+  osrm:
+    image: osrm/osrm-backend:v5.27.1
+    profiles: ["selfhosted-maps"]
+    command: >
+      sh -c "if [ ! -f /data/region.osrm ]; then
+        osrm-extract -p /opt/car.lua /data/region.osm.pbf &&
+        osrm-partition /data/region.osrm &&
+        osrm-customize /data/region.osrm;
+      fi;
+      osrm-routed --algorithm mld /data/region.osrm"
+    volumes:
+      - ./data/osm:/data
+    ports:
+      - "127.0.0.1:5000:5000"
+    restart: unless-stopped
+
 volumes:
   open-atlas-redis:
+  open-atlas-nominatim-db:
+  open-atlas-nominatim-flatnode:

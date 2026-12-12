@@ -6,3 +6,11 @@ dist
 !.env.example
 .DS_Store
 *.log
+
+# Large self-hosted OpenStreetMap extracts and generated routing graph
+data/osm/*.osm.pbf
+data/osm/*.osrm*
+data/osm/*.fileIndex
+
+# Local upstream source checkouts (do not vendor generated clones)
+vendor/map-engines/
