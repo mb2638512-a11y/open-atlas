@@ -1,0 +1,6 @@
+# Install Caddy on the host, then adapt the domain and copy this site block
+# into the active Caddy configuration. Caddy provisions and renews HTTPS.
+open-atlas.example.com {
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:8081
+}
