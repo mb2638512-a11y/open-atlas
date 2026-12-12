@@ -12,7 +12,8 @@ Open Atlas is being built as a self-hostable, privacy-conscious mapping platform
 - Browser GPS tracking with `watchPosition`.
 - Tap-to-drop and drag-to-move destination pin.
 - OSRM driving route rendered as a GeoJSON line.
-- One-time and timed live-location payload generation.
+- One-time location payload generation.
+- Redis-backed live-sharing API with expiring links, owner-only updates, viewer broadcasts and Socket.IO Redis adapter support (frontend integration is in progress).
 - Responsive mobile-first drawer and search UI.
 - Installable PWA with a limited offline app-shell fallback (map tiles and search/routing still require internet).
 
@@ -61,12 +62,24 @@ The app defaults to the public demo endpoints. Those endpoints are **not** a pro
 
 ## Important production roadmap
 
-1. Add an application backend, authenticated sessions and Socket.IO/WebSocket delivery for live sharing. The current UI creates the required payload and uses the device share sheet or clipboard; it does not yet deliver continuous location updates to another user.
+1. Connect the map UI to the Redis-backed sharing API, add the public `/share/:id` viewer page, and verify end-to-end live updates.
 2. Add Valhalla or GraphHopper as a second routing engine and walking/cycling profiles.
 3. Add offline regional packages using PMTiles/MBTiles and a service worker.
 4. Add a tile/data pipeline, self-hosted geocoding and routing, observability, quotas and caching.
 5. Add turn-by-turn guidance, rerouting, route alternatives, voice instructions and map matching.
 6. Add mobile apps and a documented SDK/API.
+
+## Live sharing API (backend preview)
+
+The live-sharing API is implemented separately from the map UI. It requires Redis; the service intentionally refuses to start without persistent TTL storage.
+
+```bash
+cp .env.server.example .env.server
+# Edit APP_ORIGIN and PUBLIC_APP_URL for your deployed frontend.
+docker compose up --build
+```
+
+The API listens on port `8080`. `GET /healthz` is its health check. `POST /api/shares` creates a 15-minute, 1-hour or 8-hour share and returns a private owner token plus a public share URL. The owner token must remain secret. Viewers can read the current location and subscribe to Socket.IO updates; only the owner can publish updates or revoke a share. Redis TTL removes expired sessions. Configure `APP_ORIGIN` as a comma-separated exact origin allowlist and put the API behind HTTPS and a trusted reverse proxy before public deployment. The browser UI has not yet been connected to these endpoints, so live sharing is not yet end-to-end usable.
 
 ## Location sharing payload
 
