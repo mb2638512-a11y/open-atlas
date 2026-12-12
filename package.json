@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit --pretty",
     "server": "node server/index.js",
-    "server:check": "node --check server/index.js"
+    "server:check": "node --check server/index.js",
+    "server:test": "node --test server/live-sharing.test.js"
   },
   "dependencies": {
     "maplibre-gl": "^5.6.2",
