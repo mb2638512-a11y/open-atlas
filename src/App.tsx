@@ -165,6 +165,7 @@ export default function App() {
   }, [query]);
 
   useEffect(() => {
+    if (shareId) return;
     if (!("geolocation" in navigator)) {
       setGpsStatus("GPS is not supported by this browser");
       return;
@@ -341,6 +342,8 @@ export default function App() {
     setShareMenu(false);
   };
 
+  if (shareId) return <SharedLocationPage shareId={shareId} />;
+
   return (
     <main className="app-shell">
       <div ref={mapNode} className="map-canvas" />
@@ -385,6 +388,7 @@ export default function App() {
         <div className="coordinates">{selected.lat.toFixed(6)}°, {selected.lng.toFixed(6)}°</div>
         {route && <div className="route-summary"><span>↗ {formatDistance(route.distanceKm)}</span><span>◷ {formatDuration(route.durationMinutes)}</span><small>Driving estimate</small></div>}
         {message && <p className="notice" role="status">{message}</p>}
+        {liveSession && <div className="active-share-link"><div><b>Live sharing active</b><small>Expires {new Date(liveSession.expiresAt).toLocaleTimeString()}</small></div><button onClick={() => { void navigator.clipboard?.writeText(shareLink); setMessage("Live link copied."); }}>Copy link</button><button onClick={() => void stopLiveSharing()}>Stop</button></div>}
         <div className="action-row">
           <button className="primary-action" onClick={() => setShareMenu((open) => !open)}>↗ Share location</button>
           <button className="secondary-action" onClick={directions} disabled={routeLoading}>
