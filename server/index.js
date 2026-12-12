@@ -152,13 +152,24 @@ io.use(async (socket, next) => {
 io.on("connection", async (socket) => {
   const room = `share:${socket.data.shareId}`;
   socket.join(room);
-  socket.emit("share:state", await readShare(socket.data.shareId));
+  const initial = await readShare(socket.data.shareId);
+  if (initial) socket.emit("share:state", {
+    lat: initial.lat, lng: initial.lng, address: initial.address,
+    updatedAt: initial.updatedAt, expiresAt: initial.expiresAt,
+  });
+  socket.data.lastLocationUpdateAt = 0;
 
   socket.on("location:update", async (payload, acknowledge) => {
     if (!socket.data.owner) {
       if (typeof acknowledge === "function") acknowledge({ ok: false, error: "Only the owner can update this location." });
       return;
     }
+    const now = Date.now();
+    if (now - socket.data.lastLocationUpdateAt < 750) {
+      if (typeof acknowledge === "function") acknowledge({ ok: false, error: "Location updates are arriving too quickly." });
+      return;
+    }
+    socket.data.lastLocationUpdateAt = now;
     const share = await readShare(socket.data.shareId);
     if (!share) {
       socket.emit("share:ended", { reason: "expired" });
