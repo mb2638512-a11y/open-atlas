@@ -47,7 +47,9 @@ npm run preview
 
 ## Offline behavior
 
-The PWA caches the app shell and same-origin static assets for faster repeat launches. It does not download map regions or cache third-party map tiles, geocoding responses or routes. Offline regional maps are a separate roadmap feature.\n\n## Configuration
+The PWA caches the app shell and same-origin static assets for faster repeat launches. It does not download map regions or cache third-party map tiles, geocoding responses or routes. Offline regional maps are a separate roadmap feature.
+
+## Configuration
 
 Set optional service URLs in `.env`:
 
