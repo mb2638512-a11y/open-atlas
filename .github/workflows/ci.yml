@@ -12,6 +12,16 @@ permissions:
 jobs:
   web:
     runs-on: ubuntu-latest
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -23,5 +33,7 @@ jobs:
         run: npm run typecheck
       - name: Check sharing API syntax
         run: npm run server:check
+      - name: Test live sharing API with Redis
+        run: npm run server:test
       - name: Build
         run: npm run build
