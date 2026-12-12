@@ -2,7 +2,7 @@
 
 **Open-source global mapping, 3D maps, live location sharing, offline maps and intelligent navigation platform.**
 
-Open Atlas is being built as a self-hostable, privacy-conscious mapping platform. The first milestone is a responsive web map with place search, draggable destination pin, browser GPS, reverse geocoding, driving directions and a shareable location payload.
+Open Atlas is being built as a self-hostable, privacy-conscious mapping platform. The first milestone is a responsive web map with place search, draggable destination pin, browser GPS, reverse geocoding, driving directions and shareable live locations.
 
 ## Current implementation
 
@@ -12,10 +12,10 @@ Open Atlas is being built as a self-hostable, privacy-conscious mapping platform
 - Browser GPS tracking with `watchPosition`.
 - Tap-to-drop and drag-to-move destination pin.
 - OSRM driving route rendered as a GeoJSON line.
-- One-time location payload generation.
-- End-to-end timed live location sharing with Redis TTL sessions, owner-only GPS updates, Socket.IO viewer broadcasts and a public `/share/:id` map page.
+- Timed live location sharing with Redis TTL sessions, owner-only GPS updates, Socket.IO viewer broadcasts and a public `/share/:id` map page.
 - Responsive mobile-first drawer and search UI.
-- Installable PWA with a limited offline app-shell fallback (map tiles and search/routing still require internet).
+- Installable PWA with a limited offline app-shell fallback. Map tiles, geocoding and routing still require internet.
+- Docker deployment baseline for the web app, sharing API and Redis, with Nginx SPA/WebSocket proxy and a Caddy HTTPS example.
 
 ## Stack
 
@@ -24,9 +24,11 @@ Open Atlas is being built as a self-hostable, privacy-conscious mapping platform
 | Map renderer | MapLibre GL JS |
 | Initial map style | OpenFreeMap Liberty |
 | Geocoding | Nominatim / OpenStreetMap |
-| Routing | OSRM |
+| Routing | OSRM (driving only) |
 | UI | React + TypeScript + Vite |
 | Location | Browser Geolocation API |
+| Live sharing | Node.js + Express + Socket.IO + Redis |
+| Deployment | Docker Compose + Nginx + Caddy (host) |
 
 ## Run locally
 
@@ -38,49 +40,44 @@ cp .env.example .env
 npm run dev
 ```
 
-Production build:
+Production build and checks:
 
 ```bash
 npm run typecheck
+npm run server:check
+npm run server:test
 npm run build
 npm run preview
 ```
 
-## Offline behavior
+## Docker deployment
 
-The PWA caches the app shell and same-origin static assets for faster repeat launches. It does not download map regions or cache third-party map tiles, geocoding responses or routes. Offline regional maps are a separate roadmap feature.
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the single-host deployment guide.
 
-## Configuration
-
-Set optional service URLs in `.env`:
-
-- `VITE_MAP_STYLE_URL`
-- `VITE_NOMINATIM_URL`
-- `VITE_OSRM_URL`
-- `VITE_SHARING_API_URL` (leave blank when the API is reverse-proxied on the same origin; set it to the API origin for a separate host)
-
-The app defaults to the public demo endpoints. Those endpoints are **not** a production service-level agreement and have usage policies, capacity limits and availability constraints. Before opening the app to significant public traffic, deploy managed/self-hosted tile, geocoding and routing infrastructure or select providers whose terms fit the use case. Do not proxy public services to evade their policies.
-
-## Important production roadmap
-
-1. Deploy and load-test the sharing API, verify HTTPS/reverse-proxy behavior, and add automated end-to-end tests for owner/viewer sessions and expiry.
-2. Add Valhalla or GraphHopper as a second routing engine and walking/cycling profiles.
-3. Add offline regional packages using PMTiles/MBTiles and a service worker.
-4. Add a tile/data pipeline, self-hosted geocoding and routing, observability, quotas and caching.
-5. Add turn-by-turn guidance, rerouting, route alternatives, voice instructions and map matching.
-6. Add mobile apps and a documented SDK/API.
-
-## Live sharing API (backend preview)
-
-The live-sharing API is implemented separately from the map UI. It requires Redis; the service intentionally refuses to start without persistent TTL storage.
+Quick local backend + frontend container start:
 
 ```bash
 cp .env.server.example .env.server
-# Edit APP_ORIGIN and PUBLIC_APP_URL for your deployed frontend.
 docker compose up --build
 ```
 
-The API listens on port `8080`. `GET /healthz` is its health check. `POST /api/shares` creates a 15-minute, 1-hour or 8-hour share and returns a private owner token plus a public share URL. The owner token must remain secret. Viewers can read the current location and subscribe to Socket.IO updates; only the owner can publish updates or revoke a share. Redis TTL removes expired sessions. Configure `APP_ORIGIN` as a comma-separated exact origin allowlist and put the API behind HTTPS and a trusted reverse proxy before public deployment. The browser UI creates timed sessions, opens the share link, sends current GPS updates over Socket.IO and renders the receiver's live marker at `/share/:id`. The API URL defaults to the same origin; for a separate API host set `VITE_SHARING_API_URL` in the frontend build environment. This is an early implementation and still needs deployment, automated integration tests, HTTPS/reverse-proxy configuration and production load/security review.
+The web app is available at http://localhost:8081 and the API health endpoint at http://localhost:8080/healthz. For a public deployment, configure the exact APP_ORIGIN and PUBLIC_APP_URL in .env.server and put Caddy or another correctly configured HTTPS reverse proxy in front of the web container. The API and Redis are not intended to be exposed directly to the public internet.
+
+## Live sharing API
+
+The API requires Redis and refuses to start without it. `POST /api/shares` creates a 15-minute, 1-hour or 8-hour share and returns a private owner token plus a public share URL. Keep the owner token secret. Viewers can read the current location and subscribe to Socket.IO updates; only the owner can publish updates or revoke a share. Redis TTL removes expired sessions.
+
+## Offline maps
+
+Regional offline map downloads are not implemented yet. The current PWA caches only the app shell and same-origin static assets. See [docs/OFFLINE_MAPS.md](docs/OFFLINE_MAPS.md) for the proposed PMTiles package architecture, storage lifecycle and acceptance tests.
+
+## Routing
+
+The current route provider supports driving only through OSRM. Walking and cycling modes are not implemented. See [docs/ROUTING.md](docs/ROUTING.md) for the planned Valhalla/GraphHopper provider abstraction and multi-modal routing work.
+
+## Public data services
+
+The app currently defaults to public demo endpoints. They are not production service-level agreements and have usage policies, capacity limits and availability constraints. Before opening the app to significant public traffic, deploy managed/self-hosted tile, geocoding and routing infrastructure or select providers whose terms fit the use case. Do not proxy public services to evade their policies.
 
 ## Location sharing payload
 
@@ -95,7 +92,7 @@ The API listens on port `8080`. `GET /healthz` is its health check. `POST /api/s
 }
 ```
 
-The live-sharing API uses a private owner token for update/revoke authorization. Never publish that token or store it in a public share URL.
+Never publish the private owner token or store it in a public share URL.
 
 ## Attribution and licenses
 
@@ -104,8 +101,8 @@ The live-sharing API uses a private owner token for update/revoke authorization.
 - OpenFreeMap tiles/styles: follow the current OpenFreeMap service and attribution terms.
 - Nominatim and OSRM: open-source projects; public demo servers have separate usage policies.
 
-Keep visible map attribution enabled. Review the upstream license and service terms before redistributing data, operating public infrastructure or changing providers.
+Keep visible map attribution enabled. Review upstream licenses and service terms before redistributing data, operating public infrastructure or changing providers.
 
 ## Project status
 
-Early development — not yet production-ready. Public demo map/geocoding/routing endpoints, offline regional downloads, turn-by-turn navigation, user accounts and full production operations remain future milestones. Live location sharing is implemented but has not yet been deployed or independently end-to-end tested.
+Early development — not yet production-ready. CI currently typechecks and builds the frontend and runs live-sharing integration tests against Redis. The deployment files are a baseline and have not yet been exercised on a public server. Offline regional downloads, walking/cycling routing, turn-by-turn guidance, production data infrastructure, observability and load/security testing remain future milestones.
