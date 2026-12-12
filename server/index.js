@@ -49,6 +49,18 @@ const io = new Server(httpServer, {
 io.adapter(createAdapter(pubClient, subClient));
 
 const shareKey = (id) => `open-atlas:share:${id}`;
+const expiryTimers = new Map();
+function scheduleExpiry(id, expiresAt) {
+  if (expiryTimers.has(id)) return;
+  const delay = Math.max(0, Date.parse(expiresAt) - Date.now());
+  const timer = setTimeout(() => {
+    expiryTimers.delete(id);
+    const room = `share:${id}`;
+    io.to(room).emit("share:ended", { reason: "expired" });
+    io.in(room).disconnectSockets(true);
+  }, delay);
+  expiryTimers.set(id, timer);
+}
 const tokenHash = (token) => createHash("sha256").update(token).digest();
 const isValidPoint = (point) =>
   point && Number.isFinite(point.lat) && Number.isFinite(point.lng) &&
@@ -130,7 +142,11 @@ app.delete("/api/shares/:id", async (req, res) => {
     return res.status(403).json({ error: "Owner authorization required." });
   }
   await redis.del(shareKey(req.params.id));
+  const timer = expiryTimers.get(req.params.id);
+  if (timer) clearTimeout(timer);
+  expiryTimers.delete(req.params.id);
   io.to(`share:${req.params.id}`).emit("share:ended", { reason: "revoked" });
+  io.in(`share:${req.params.id}`).disconnectSockets(true);
   return res.status(204).end();
 });
 
@@ -153,7 +169,9 @@ io.on("connection", async (socket) => {
   const room = `share:${socket.data.shareId}`;
   socket.join(room);
   const initial = await readShare(socket.data.shareId);
-  if (initial) socket.emit("share:state", {
+  if (!initial) { socket.disconnect(true); return; }
+  scheduleExpiry(socket.data.shareId, initial.expiresAt);
+  socket.emit("share:state", {
     lat: initial.lat, lng: initial.lng, address: initial.address,
     updatedAt: initial.updatedAt, expiresAt: initial.expiresAt,
   });
@@ -200,6 +218,8 @@ httpServer.listen(PORT, "0.0.0.0", () => {
 async function shutdown() {
   io.close();
   httpServer.close();
+  for (const timer of expiryTimers.values()) clearTimeout(timer);
+  expiryTimers.clear();
   await Promise.allSettled([redis.quit(), pubClient.quit(), subClient.quit()]);
   process.exit(0);
 }
