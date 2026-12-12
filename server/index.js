@@ -29,8 +29,8 @@ await Promise.all([pubClient.connect(), subClient.connect()]);
 
 const app = express();
 app.disable("x-powered-by");
-// The API is deployed behind the single Nginx reverse-proxy hop in deploy/nginx.conf.
-// This lets rate limiting use the originating client IP instead of one shared proxy IP.
+// The documented production path is Caddy -> Nginx -> API.
+// Trust exactly those two proxy hops so rate limits use the originating client IP.
 app.set("trust proxy", 2);
 app.use(helmet());
 app.use(cors({
