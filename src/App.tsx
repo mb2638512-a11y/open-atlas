@@ -25,7 +25,7 @@ export default function App() {
   const reverseAbort = useRef<AbortController | null>(null);
   const routeAbort = useRef<AbortController | null>(null);
   const ownerSocketRef = useRef<import("socket.io-client").Socket | null>(null);
-  const shareId = window.location.pathname.match(/^\\/share\\/([a-f0-9]{24})$/)?.[1] ?? null;
+  const shareId = window.location.pathname.match(/^\/share\/([a-f0-9]{24})$/)?.[1] ?? null;
   const [selected, setSelected] = useState<Coordinates>({ lat: 24.8607, lng: 67.0011 });
   const [gps, setGps] = useState<Coordinates | null>(null);
   const [address, setAddress] = useState("Move the pin to choose a place");
