@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, "feature/**"]
   pull_request:
     branches: [main]
 
@@ -38,10 +38,25 @@ jobs:
       - name: Build frontend
         run: npm run build
       - name: Validate Docker Compose configuration
+        env:
+          NOMINATIM_PASSWORD: ci-only-not-a-real-secret
         run: |
           cp .env.server.example .env.server
-          docker compose config --quiet
+          docker compose --profile selfhosted-maps config --quiet
       - name: Build production web image
         run: docker build -f deploy/web.Dockerfile -t open-atlas-web:test .
       - name: Build sharing API image
         run: docker build -f server/Dockerfile -t open-atlas-sharing:test .
+
+  self-hosted-map-engines:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pull self-hosted geocoding and routing images
+        run: |
+          docker pull mediagis/nominatim:5.3
+          docker pull osrm/osrm-backend:v5.27.1
+      - name: Verify engine images are available
+        run: |
+          docker image inspect mediagis/nominatim:5.3 --format '{{.RepoTags}}'
+          docker image inspect osrm/osrm-backend:v5.27.1 --format '{{.RepoTags}}'
