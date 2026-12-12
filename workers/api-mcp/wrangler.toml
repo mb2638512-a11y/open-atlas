@@ -1,0 +1,11 @@
+name = "open-atlas"
+main = "src/index.ts"
+compatibility_date = "2026-12-12"
+workers_dev = true
+
+[vars]
+# Set to your own provider endpoints when you operate them.
+NOMINATIM_URL = "https://nominatim.openstreetmap.org"
+OSRM_URL = "https://router.project-osrm.org"
+# For production, replace * with comma-separated trusted origins.
+ALLOWED_ORIGINS = "*"
