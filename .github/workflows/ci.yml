@@ -35,5 +35,13 @@ jobs:
         run: npm run server:check
       - name: Test live sharing API with Redis
         run: npm run server:test
-      - name: Build
+      - name: Build frontend
         run: npm run build
+      - name: Validate Docker Compose configuration
+        run: |
+          cp .env.server.example .env.server
+          docker compose config --quiet
+      - name: Build production web image
+        run: docker build -f deploy/web.Dockerfile -t open-atlas-web:test .
+      - name: Build sharing API image
+        run: docker build -f server/Dockerfile -t open-atlas-sharing:test .
